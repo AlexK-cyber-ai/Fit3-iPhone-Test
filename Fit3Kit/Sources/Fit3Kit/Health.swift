@@ -133,7 +133,7 @@ public struct HealthChunks {
         guard m.count >= 6, let index = try? r.number(4) else { self = HealthChunks(); return (nil,[62,8,0,0,0,0]) }
         let flag = m[1] & 3
         if flag == 0 && index == 0 { self = HealthChunks() }
-        guard flag < 3, (flag == 0) == (index == 0), index == next, next < 256, bytes.count + m.count - 6 <= 1048576 else {
+        guard flag < 3, (flag == 0) == (index == 0), index == next, next < 4096, bytes.count + m.count - 6 <= 1048576 else {
             self = HealthChunks(); return (nil,[62,8] + HealthWire.le(index))
         }
         bytes += m.dropFirst(6); next += 1

@@ -141,5 +141,17 @@ check(metrics.receive(sleep, now: sampleTime) && metrics.sleepEnd?.timeIntervalS
 let before = metrics
 check(!metrics.receive(Array(sleep.prefix(12)), now: sampleTime) && metrics == before, "truncated packet discarded")
 
+var longTransfer = HealthChunks()
+for index in 0...336 {
+    let flag: UInt8 = index == 0 ? 8 : (index == 336 ? 10 : 9)
+    let header: [UInt8] = [63, flag, UInt8(truncatingIfNeeded: index), UInt8(index >> 8), 0, 0]
+    let piece = longTransfer.unpack(header + Array(repeating: UInt8(42), count: 964))
+    if index < 336 {
+        check(piece.reply == nil && piece.payload == nil, "long transfer in progress")
+    } else {
+        check(piece.reply == [62,9,81,1,0,0] && piece.payload?.count == 337*964, "health transfer crosses chunk 256")
+    }
+}
+
 print("\(passed) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
