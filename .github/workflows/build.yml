@@ -1,0 +1,26 @@
+name: Fit3 iPhone-Test
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Protokolltests
+        working-directory: Fit3Kit
+        run: swift run Fit3KitChecks
+      - name: iPhone-App bauen
+        run: |
+          xcodebuild -project Fit3Bridge.xcodeproj -scheme Fit3Bridge -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Fit3Bridge.app Payload/
+          test -x Payload/Fit3Bridge.app/Fit3Bridge
+          zip -qry Fit3-Test.ipa Payload
+          unzip -tq Fit3-Test.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fit3-iPhone-Test
+          path: Fit3-Test.ipa
+          retention-days: 3
