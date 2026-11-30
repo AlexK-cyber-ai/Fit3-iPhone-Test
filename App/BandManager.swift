@@ -86,9 +86,13 @@ final class BandManager: NSObject, ObservableObject {
         guard let message = transfer.payload else { return }
         if let reply = HealthWire.response(message) {
             send(service: SapService.health, reply)
-            if message.first == 0xa2 || message.first == 0xa0 {
+            if message.first == 0xa2 {
+                after(0.65, generation) { manager in
+                    if !manager.capabilityReady { manager.checkHealthService() }
+                }
+            } else if message.first == 0xa0 {
                 capabilityReady = true
-                checkHealthService()
+                after(0.25, generation) { $0.checkHealthService() }
             }
         }
         guard message.count >= 6, message[0] == 0x82, message[2] == 0xe0 else { return }
