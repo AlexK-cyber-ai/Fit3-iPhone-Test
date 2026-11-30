@@ -299,12 +299,13 @@ final class BandManager: NSObject, ObservableObject {
             return nil
         }
         let sequence = nextSequence()
+        log.add("Notification prepared: sequence=\(sequence), source=\(n.app.rawValue)")
         let packet = NotificationCodec.newNotification(
             sequence: sequence, title: n.title, text: n.body, appName: n.app.displayName,
             packageName: n.app.packageName, when: n.created, appId: n.app.appId,
             popup: n.popup, category: n.app.category)
         send(service: SapService.notifications, packet)
-        let label = "\(n.app.displayName): \(n.title)"
+        let label = "\(n.app.displayName) (#\(sequence))"
         var done = false
         ackHandlers[sequence] = { [weak self] ack in
             done = true
