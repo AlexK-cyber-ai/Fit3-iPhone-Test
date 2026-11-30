@@ -128,5 +128,18 @@ check(CallCodec.state(.ringing) == [3, 1] && CallCodec.enableNotification() == [
 check(CallCodec.missedCallPacket(name: "", number: "123", when: Date(timeIntervalSince1970: 0.001)).hex == "860304000303313233060100000000000000", "missed call")
 check(CallCodec.parseBandAction([0x05]) == .reject && CallCodec.parseBandAction([0x41]) == nil, "band call action")
 
+
+var metrics = FitnessData()
+let sampleTime = Date(timeIntervalSince1970: 1790454960)
+let stepsPacket = h("8203E01927070105308F194501F48E194502308F19450380C8A400100800000011E016F240126767EB3E13F219E03E1400000000150800000016C81B000017030005E48F194501A88F194502E48F19450380C8A400101500000011E0A6674112C302EE3F131350A43F1400000000151500000016E0380000170300")
+check(metrics.receive(stepsPacket, now: sampleTime), "step intervals decoded")
+check(metrics.receive(stepsPacket, now: sampleTime) && metrics.steps(on: sampleTime) == 29, "step replay deduplicated")
+let heart = h("8203e001000a000700000001f48e1945204b0500")
+check(metrics.receive(heart, now: sampleTime) && metrics.pulse == 75, "pulse with timestamp")
+let sleep = h("8203e0010010000a00000001f48e194502309019450500")
+check(metrics.receive(sleep, now: sampleTime) && metrics.sleepEnd?.timeIntervalSince(metrics.sleepStart!) == 316, "sleep episode duration")
+let before = metrics
+check(!metrics.receive(Array(sleep.prefix(12)), now: sampleTime) && metrics == before, "truncated packet discarded")
+
 print("\(passed) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -29,14 +29,24 @@ struct ContentView: View {
                                 .foregroundStyle(.white).background(berry, in: RoundedRectangle(cornerRadius: 16))
                         }
                         NavigationLink { List {
+                            LabeledContent("Schritte heute", value: band.fitness.steps(on: Date()).map { String($0) } ?? "Noch keine Daten")
+                            Text("Summe der empfangenen Schrittintervalle").font(.caption)
+                            LabeledContent("Letzter Puls", value: band.fitness.pulse.map { "\($0) /min" } ?? "Noch keine Daten")
+                            if let at = band.fitness.pulseAt { Text(at.formatted()).font(.caption) }
+                            if let start = band.fitness.sleepStart, let end = band.fitness.sleepEnd {
+                                let minutes = Int(end.timeIntervalSince(start)) / 60
+                                LabeledContent("Letzte Schlafperiode", value: "\(minutes / 60) Std. \(minutes % 60) Min.")
+                                Text(start.formatted() + " – " + end.formatted()).font(.caption)
+                            } else { LabeledContent("Letzte Schlafperiode", value: "Noch keine Daten") }
                             Text(band.healthStatus)
-                            Button("Fitnessverbindung prüfen") { band.checkHealthService() }.disabled(!band.isReady)
-                        }.navigationTitle("Fitnessverbindung") } label: {
-                            menuRow("Fitnessverbindung", "figure.walk")
+                            Button("Jetzt synchronisieren") { band.checkHealthService() }.disabled(!band.isReady)
+                        }.navigationTitle("Meine Fitnessdaten") } label: {
+                            menuRow("Meine Fitnessdaten", "figure.walk")
                         }
                         NavigationLink { List { alertsSection }.navigationTitle("Anrufhinweise") } label: {
                             menuRow("Anrufhinweise", "phone.fill")
                         }
+                        NavigationLink { ShortcutsHelpView() } label: { menuRow("WhatsApp & Nachrichten", "message.fill") }
                         if band.hasSavedBand {
                             NavigationLink { List { actionsSection }.navigationTitle("Armband") } label: {
                                 menuRow("Armband", "applewatch")
@@ -233,10 +243,10 @@ struct ShortcutsHelpView: View {
                 step(4, "Title: tap it → Select Variable → Shortcut Input → change it to Sender.")
                 step(5, "Message: Shortcut Input → Content. App: Messages. Tap Done.")
             }
-            Section("Gmail → band") {
-                Text("iOS only runs email automations for Apple's Mail app, not Gmail. "
-                     + "We'll set this up in the next step (forward Gmail to an iCloud address that Apple Mail pushes instantly).")
-                    .font(.callout)
+            Section("WhatsApp ab iOS 27") {
+                step(1, "In Kurzbefehle eine Automation für eine eingehende Mitteilung anlegen und WhatsApp auswählen.")
+                step(2, "Sofort ausführen auswählen. Die Aktion Send to Galaxy Fit3 hinzufügen und als App WhatsApp auswählen.")
+                step(3, "Titel und Nachricht mit dem Titel und Text der eingehenden Mitteilung befüllen. Der verfügbare Text hängt von der Mitteilungsvorschau ab.")
             }
             Section("Test it") {
                 Text("Ask someone to text you, or send yourself an iMessage from another device. "

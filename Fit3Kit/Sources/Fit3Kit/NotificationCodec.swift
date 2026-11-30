@@ -112,7 +112,7 @@ public enum NotificationCodec {
 
 /// Fixed "apps" we forward from iOS. IDs >= 20 match the range Samsung allocates for wearable apps.
 public enum ForwardedApp: String, CaseIterable, Codable, Sendable {
-    case test, phone, messages, mail, other
+    case test, phone, messages, mail, whatsapp, other
 
     public var appId: Int {
         switch self {
@@ -120,6 +120,7 @@ public enum ForwardedApp: String, CaseIterable, Codable, Sendable {
         case .phone: return 21
         case .messages: return 22
         case .mail: return 23
+        case .whatsapp: return 25
         case .other: return 24
         }
     }
@@ -130,6 +131,7 @@ public enum ForwardedApp: String, CaseIterable, Codable, Sendable {
         case .phone: return "Phone"
         case .messages: return "Messages"
         case .mail: return "Mail"
+        case .whatsapp: return "WhatsApp"
         case .other: return "iPhone"
         }
     }
@@ -141,6 +143,7 @@ public enum ForwardedApp: String, CaseIterable, Codable, Sendable {
         case .phone: return "com.samsung.android.dialer"
         case .messages: return "com.samsung.android.messaging"
         case .mail: return "com.google.android.gm"
+        case .whatsapp: return "com.whatsapp"
         case .other: return "com.fit3bridge.other"
         }
     }
@@ -149,7 +152,7 @@ public enum ForwardedApp: String, CaseIterable, Codable, Sendable {
     public var category: String? {
         switch self {
         case .phone: return "call"
-        case .messages: return "msg"
+        case .messages, .whatsapp: return "msg"
         case .mail: return "email"
         default: return nil
         }

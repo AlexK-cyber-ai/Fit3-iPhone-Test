@@ -56,13 +56,55 @@ final class BandManager: NSObject, ObservableObject {
     @Published private(set) var healthStatus = "Noch keine Antwort vom Fitnessdienst."
     private var healthSequence: UInt16 = 10000
 
+    @Published private(set) var fitness = FitnessData()
+    private var chunks = HealthChunks()
+    private var capabilityReady = false
+    private var lastHealthRequest = Date.distantPast
+    private var fitnessKey: String? { savedPeripheralId.map { "fitness." + $0.uuidString } }
+
+    private func restoreFitness() {
+        fitness = fitnessKey.flatMap { defaults.data(forKey: $0) }
+            .flatMap { try? JSONDecoder().decode(FitnessData.self, from: $0) } ?? FitnessData()
+    }
+
     func checkHealthService() {
-        guard isReady else { return }
-        healthSequence = healthSequence == UInt16.max ? 1 : healthSequence + 1
-        let sequence = healthSequence
-        healthStatus = "Status angefragt. Warte auf das Band …"
-        // CHECK_STATUS encoding from yuriyurin/Fit3-App, Fit3HealthCodec.kt (GPL-3.0).
-        send(service: SapService.health, [1, 1, 0xE0, UInt8(truncatingIfNeeded: sequence), UInt8(sequence >> 8)])
+        guard phase == .ready else { return }
+        if !capabilityReady {
+            healthStatus = "Fitnessdienst wird verbunden …"
+            send(service: SapService.health, [0x34])
+        } else if Date().timeIntervalSince(lastHealthRequest) > 5 {
+            lastHealthRequest = Date()
+            healthSequence = healthSequence == UInt16.max ? 1 : healthSequence + 1
+            healthStatus = "Messwerte angefragt …"
+            send(service: SapService.health, HealthWire.request(healthSequence))
+        }
+    }
+
+    private func handleHealth(_ packet: [UInt8]) {
+        let transfer = chunks.unpack(packet)
+        if let receipt = transfer.reply { send(service: SapService.health, receipt) }
+        guard let message = transfer.payload else { return }
+        if let reply = HealthWire.response(message) {
+            send(service: SapService.health, reply)
+            if message.first == 0xa2 || message.first == 0xa0 {
+                capabilityReady = true
+                checkHealthService()
+            }
+        }
+        guard message.count >= 6, message[0] == 0x82, message[2] == 0xe0 else { return }
+        let supported = [7,10,16].contains(Int(message[5]))
+        if supported {
+            var next = fitness
+            guard next.receive(message), let key = fitnessKey,
+                  let data = try? JSONEncoder().encode(next) else {
+                healthStatus = "Dieses Datenformat konnte nicht gelesen werden."
+                return
+            }
+            defaults.set(data, forKey: key)
+            fitness = next
+            healthStatus = "Messwerte vom Band empfangen."
+        }
+        send(service: SapService.health, [0x42,2,0xe0,message[3],message[4],4,2,1,1])
     }
     @Published private(set) var faces: [WatchFaceCodec.Face] = []
     @Published private(set) var facesLoading = false
@@ -124,6 +166,7 @@ final class BandManager: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        restoreFitness()
         bandName = defaults.string(forKey: "band.name")
         softwareVersion = defaults.string(forKey: "band.softwareVersion")
         central = CBCentralManager(delegate: self, queue: nil, options: [
@@ -168,6 +211,7 @@ final class BandManager: NSObject, ObservableObject {
         stopScan()
         disconnect(forget: true)
         savedPeripheralId = band.id
+        restoreFitness()
         bandName = band.name
         defaults.set(band.name, forKey: "band.name")
         storedTransportMtu = 0
@@ -178,6 +222,7 @@ final class BandManager: NSObject, ObservableObject {
     func forgetBand() {
         disconnect(forget: true)
         savedPeripheralId = nil
+        restoreFitness()
         bandName = nil
         softwareVersion = nil
         battery = nil
@@ -401,6 +446,9 @@ final class BandManager: NSObject, ObservableObject {
 
     private func resetSession() {
         generation += 1
+        chunks = HealthChunks()
+        capabilityReady = false
+        lastHealthRequest = .distantPast
         healthStatus = "Noch keine Antwort vom Fitnessdienst."
         reassembler.reset()
         transportMtu = 0
@@ -488,7 +536,7 @@ final class BandManager: NSObject, ObservableObject {
 
         switch service {
         case SapService.health:
-            healthStatus = "Fitnessdienst erreichbar. Letztes Paket: \(message.count) Bytes."
+            handleHealth(message)
         case SapService.oobe:
             if handleSetupReply(message) { return }
             if message.first == 0x41, let v = SapCodec.findSoftwareVersion(message) { setSoftwareVersion(v) }
@@ -594,6 +642,7 @@ final class BandManager: NSObject, ObservableObject {
         log.add("Band setup complete")
         if setupStage != .complete { setupStage = .complete }
         phase = .ready
+        checkHealthService()
         send(service: SapService.settings, SettingsCodec.languagePacket(localeId: currentLocaleId()))
         send(service: SapService.call, CallCodec.enableNotification(true)) // as the official plugin does on connect
         let gen = generation

@@ -35,7 +35,7 @@ final class CallMonitor: NSObject, CXCallObserverDelegate {
         if incomingRinging, ringingCall == nil {
             ringingCall = call.uuid
             Logbook.shared.add("Incoming call detected")
-            band.startRinging(name: "Incoming call", number: "")
+            band.startRinging(name: "Eingehender Anruf", number: "")
             return
         }
 

@@ -3,13 +3,14 @@ import Fit3Kit
 
 /// Which app icon/category the band should use for a Shortcuts-forwarded notification.
 enum BandAppKind: String, AppEnum {
-    case messages, mail, phone, other
+    case messages, mail, phone, whatsapp, other
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Band App"
     static var caseDisplayRepresentations: [BandAppKind: DisplayRepresentation] = [
         .messages: "Messages",
         .mail: "Mail",
         .phone: "Phone",
+        .whatsapp: "WhatsApp",
         .other: "Other",
     ]
 
@@ -18,6 +19,7 @@ enum BandAppKind: String, AppEnum {
         case .messages: return .messages
         case .mail: return .mail
         case .phone: return .phone
+        case .whatsapp: return .whatsapp
         case .other: return .other
         }
     }
@@ -48,7 +50,7 @@ struct SendToBandIntent: AppIntent {
         let notification = OutgoingNotification(app: app.forwardedApp,
                                                 title: title.isEmpty ? app.forwardedApp.displayName : title,
                                                 body: message)
-        Logbook.shared.add("Shortcut: \(app.rawValue) – \(title)")
+        Logbook.shared.add("Shortcut: \(app.rawValue)")
         let result = await BandManager.shared.deliver(notification)
         return .result(value: result)
     }
