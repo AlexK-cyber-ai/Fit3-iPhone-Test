@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @EnvironmentObject var band: BandManager
@@ -47,7 +48,7 @@ struct ContentView: View {
                         NavigationLink { List { alertsSection }.navigationTitle("Anrufhinweise") } label: {
                             menuRow("Anrufhinweise", "phone.fill")
                         }
-                        NavigationLink { ShortcutsHelpView() } label: { menuRow("WhatsApp & Nachrichten", "message.fill") }
+                        NavigationLink { WhatsAppSetupView() } label: { menuRow("WhatsApp einrichten", "message.fill") }
                         if band.hasSavedBand {
                             NavigationLink { List { actionsSection }.navigationTitle("Armband") } label: {
                                 menuRow("Armband", "applewatch")
@@ -234,6 +235,41 @@ struct LogView: View {
                 Button("Clear") { log.clear() }
             }
         }
+    }
+}
+
+private struct WhatsAppSetupView: View {
+    @Environment(\.openURL) private var openURL
+    @State private var launchFailed = false
+    private let setupText = """
+    Erstelle eine persönliche Automation „WhatsApp an Fit3“. Auslöser: eine eingehende Mitteilung ausschließlich von WhatsApp. Ohne Textfilter sofort ausführen, auch bei gesperrtem iPhone. Verwende die Aktion „Send to Galaxy Fit3“ der App Fit3 Bridge. Setze App auf WhatsApp, Title auf den Titel der auslösenden Mitteilung und Message auf deren Nachrichtentext. Verwende die bei jeder Ausführung empfangene Mitteilung. Wenn die Vorschau keinen Text enthält, sende „Neue WhatsApp-Nachricht“.
+    """
+
+    var body: some View {
+        List {
+            if #available(iOS 27, *) {
+                Section {
+                    Text("Öffne Kurzbefehle mit der vorbereiteten Beschreibung. Tippe dort auf „Kurzbefehl beschreiben“, füge den Text ein und lass den Vorschlag erstellen.")
+                    Button("Text kopieren und Kurzbefehle öffnen") {
+                        UIPasteboard.general.setItems([["public.utf8-plain-text": setupText]], options: [.localOnly: true])
+                        openURL(URL(string: "shortcuts://create-shortcut")!) { accepted in
+                            launchFailed = !accepted
+                        }
+                    }
+                    if launchFailed { Text("Öffne die App Kurzbefehle über den Home-Bildschirm. Der Text ist kopiert.") }
+                }
+                Section("Vorschlag bestätigen") {
+                    Text("Prüfe, dass WhatsApp als Auslöser und „Send to Galaxy Fit3“ als Aktion angezeigt werden. Bestätige den Vorschlag und aktiviere die Automation, falls iOS danach fragt.")
+                }
+                Section("Falls „Kurzbefehl beschreiben“ fehlt") {
+                    Text("Diese Funktion benötigt Apple Intelligence auf einem unterstützten iPhone.")
+                    NavigationLink("Manuelle Einrichtung ansehen") { ShortcutsHelpView() }
+                }
+            } else {
+                Text("Die automatische Weiterleitung eingehender WhatsApp-Mitteilungen benötigt iOS 27.")
+            }
+        }
+        .navigationTitle("WhatsApp einrichten")
     }
 }
 
