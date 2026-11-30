@@ -9,52 +9,63 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                statusSection
-                Section("Fitnessdaten der Fit3") {
-                    Text(band.healthStatus)
-                    Button("Verbindung zum Fitnessdienst prüfen") { band.checkHealthService() }
-                        .disabled(!band.isReady)
-                }
-                if band.hasSavedBand { actionsSection }
-                alertsSection
-                Section("Help & debugging") {
-                    NavigationLink("Set up SMS forwarding (Shortcuts)") { ShortcutsHelpView() }
-                    NavigationLink("Protocol log") { LogView() }
-                }
+            ScrollView {
+                VStack(spacing: 16) {
+                    Image("RoseHero").resizable().scaledToFit().accessibilityHidden(true)
+                    Text("Meine Fit3").font(.largeTitle.bold())
+                    Text(band.phase == .noBand ? "Bereit zum Koppeln" : band.phase.rawValue)
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 15).padding(.vertical, 8)
+                        .background(.white.opacity(0.7), in: Capsule())
+                    if let name = band.bandName { Text(name).font(.headline) }
+                    if let version = band.softwareVersion { Text("Firmware \(version)").font(.caption) }
+                    if let battery = band.battery {
+                        Label("\(battery.percent) %", systemImage: batteryIcon(battery.percent))
+                    }
+                    VStack(spacing: 12) {
+                        Button { showingScanner = true } label: {
+                            Text(band.hasSavedBand ? "Band auswählen" : "Fit3 verbinden")
+                                .font(.headline).frame(maxWidth: .infinity).padding()
+                                .foregroundStyle(.white).background(berry, in: RoundedRectangle(cornerRadius: 16))
+                        }
+                        NavigationLink { List {
+                            Text(band.healthStatus)
+                            Button("Fitnessverbindung prüfen") { band.checkHealthService() }.disabled(!band.isReady)
+                        }.navigationTitle("Fitnessverbindung") } label: {
+                            menuRow("Fitnessverbindung", "figure.walk")
+                        }
+                        NavigationLink { List { alertsSection }.navigationTitle("Anrufhinweise") } label: {
+                            menuRow("Anrufhinweise", "phone.fill")
+                        }
+                        if band.hasSavedBand {
+                            NavigationLink { List { actionsSection }.navigationTitle("Armband") } label: {
+                                menuRow("Armband", "applewatch")
+                            }
+                        }
+                        NavigationLink { List {
+                            NavigationLink("SMS-Weiterleitung") { ShortcutsHelpView() }
+                            NavigationLink("Protokoll") { LogView() }
+                        }.navigationTitle("Hilfe") } label: { menuRow("Hilfe", "questionmark.circle") }
+                        if !band.lastResult.isEmpty { Text(band.lastResult).font(.footnote) }
+                    }.padding(.horizontal, 20)
+                }.padding(.bottom, 24)
             }
-            .navigationTitle("Fit3 Bridge")
+            .background(Color(red: 0.99, green: 0.91, blue: 0.93))
+            .foregroundStyle(berry)
             .sheet(isPresented: $showingScanner) { ScannerView() }
         }
+        .tint(berry)
+        .preferredColorScheme(.light)
     }
 
-    private var statusSection: some View {
-        Section {
-            HStack(spacing: 14) {
-                Image(systemName: "applewatch.side.right")
-                    .font(.system(size: 36))
-                    .foregroundStyle(band.isReady ? .green : .secondary)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(band.bandName ?? "No band").font(.headline)
-                    Text(band.phase.rawValue).font(.subheadline).foregroundStyle(.secondary)
-                    if let v = band.softwareVersion {
-                        Text("Firmware \(v)").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                if let b = band.battery {
-                    Label("\(b.percent)%", systemImage: b.charging ? "battery.100.bolt" : batteryIcon(b.percent))
-                        .font(.subheadline.monospacedDigit())
-                }
-            }
-            .padding(.vertical, 4)
-            if !band.lastResult.isEmpty {
-                Text(band.lastResult).font(.footnote).foregroundStyle(.secondary)
-            }
-            Button(band.hasSavedBand ? "Choose a different band" : "Find my Galaxy Fit3") {
-                showingScanner = true
-            }
-        }
+    private let berry = Color(red: 0.37, green: 0.10, blue: 0.22)
+
+    private func menuRow(_ title: String, _ symbol: String) -> some View {
+        HStack {
+            Label(title, systemImage: symbol)
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption)
+        }.padding().background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var actionsSection: some View {
