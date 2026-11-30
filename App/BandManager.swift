@@ -368,6 +368,19 @@ final class BandManager: NSObject, ObservableObject {
     // MARK: Calls (service 3 – Samsung call agent)
 
     private(set) var callRinging = false
+    private var callPopup: Int32?
+
+    func strengthenBandVibration() {
+        guard isReady else { return }
+        // Fit3SettingsCodec.setVibrationIntensity(true), settings service 11.
+        send(service: SapService.settings, [3, 2, 1])
+        lastResult = "Stärkere Bandvibration angefordert."
+    }
+
+    private func dismissCallPopup() {
+        if let sequence = callPopup { dismiss(sequence: sequence) }
+        callPopup = nil
+    }
     private var lastCaller = (name: "", number: "")
 
     /// Makes the band ring continuously (until `endCall`).
@@ -376,17 +389,22 @@ final class BandManager: NSObject, ObservableObject {
             log.add("Call while band not connected – skipped")
             return
         }
+        guard !callRinging else { return }
         lastCaller = (name, number)
         callRinging = true
         send(service: SapService.call, CallCodec.enableNotification(true))
         send(service: SapService.call, CallCodec.contactPacket(name: name, number: number))
         send(service: SapService.call, CallCodec.state(.ringing))
+        if isReady && (defaults.object(forKey: "calls.extraPopup") as? Bool ?? true) {
+            callPopup = show(OutgoingNotification(app: .phone, title: name, body: "Das iPhone klingelt."))
+        }
     }
 
     /// Stops the ringing. If not answered, the band also gets a missed-call entry.
     func endCall(answered: Bool, notifyMissed: Bool = true) {
         guard callRinging else { return }
         callRinging = false
+        dismissCallPopup()
         guard sapReady else { return }
         if answered {
             send(service: SapService.call, CallCodec.state(.offhook))
@@ -409,10 +427,12 @@ final class BandManager: NSObject, ObservableObject {
             // iOS does not let apps decline calls. Stop the band ringing at least.
             if callRinging {
                 callRinging = false
+                dismissCallPopup()
                 send(service: SapService.call, CallCodec.state(.idle))
             }
             lastResult = "Declining from the band isn't possible on iPhone – band silenced"
         case .silence:
+            dismissCallPopup()
             lastResult = "Band muted the call alert"
         default:
             break
@@ -450,6 +470,8 @@ final class BandManager: NSObject, ObservableObject {
     }
 
     private func resetSession() {
+        callPopup = nil
+        callRinging = false
         generation += 1
         chunks = HealthChunks()
         capabilityReady = false

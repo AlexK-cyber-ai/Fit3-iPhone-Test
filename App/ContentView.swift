@@ -4,6 +4,7 @@ struct ContentView: View {
     @EnvironmentObject var band: BandManager
     @State private var showingScanner = false
     @State private var callsEnabled = CallMonitor.shared.enabled
+    @AppStorage("calls.extraPopup") private var extraCallPopup = true
     @State private var missedCalls = CallMonitor.shared.notifyMissed
     @State private var keepAlive = KeepAlive.shared.enabled
 
@@ -97,6 +98,9 @@ struct ContentView: View {
 
     private var alertsSection: some View {
         Section {
+            Toggle("Zusätzliches Anruf-Popup", isOn: $extraCallPopup)
+            Button("Bandvibration stärker einstellen") { band.strengthenBandVibration() }
+                .disabled(!band.isReady)
             Toggle("Incoming call alerts", isOn: $callsEnabled)
                 .onChange(of: callsEnabled) { _, v in CallMonitor.shared.enabled = v }
             Toggle("Missed call alerts", isOn: $missedCalls)
